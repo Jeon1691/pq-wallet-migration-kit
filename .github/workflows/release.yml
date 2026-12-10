@@ -1,0 +1,131 @@
+name: SDK release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to validate without publishing
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-release-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Verify and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    outputs:
+      tag: ${{ steps.ref.outputs.tag }}
+      package: ${{ steps.pack.outputs.package }}
+    steps:
+      - name: Validate release tag
+        id: ref
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo "Expected a tag in vMAJOR.MINOR.PATCH form" >&2
+            exit 1
+          }
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.ref.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check release source
+        env:
+          TAG: ${{ steps.ref.outputs.tag }}
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          node -e '
+            const p = require("./package.json");
+            if (process.env.TAG !== "v" + p.version || p.private !== true || p.license !== "MIT") {
+              throw new Error("Tag must match the MIT-licensed private npm package");
+            }
+          '
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.5.1
+          cache: false
+
+      - name: Audit and verify
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --package-lock-only --audit-level=high
+          npm run setup:safe
+          forge build --root fixtures/reference --use 0.8.30
+          sha256sum -c docs/reference-fixture.sha256
+          npm run verify:local
+
+      - name: Pack and test local installation
+        id: pack
+        env:
+          TAG: ${{ steps.ref.outputs.tag }}
+        run: |
+          package="pq-wallet-migration-kit-${TAG#v}.tgz"
+          out="$RUNNER_TEMP/sdk-release"
+          mkdir -p "$out"
+          npm pack --ignore-scripts --pack-destination "$out"
+          manifest="$RUNNER_TEMP/package-files.txt"
+          tar -tzf "$out/$package" > "$manifest"
+          grep -Fxq package/LICENSE "$manifest"
+          if grep -Eq '(^|/)(\.env([^/]*|$)|artifacts/|node_modules/|vendor/)|AlchemyMigrationConformance|GPL-3\.0' "$manifest"; then
+            echo "Unexpected files in the SDK tarball" >&2
+            exit 1
+          fi
+          (cd "$out" && sha256sum "$package" > SHA256SUMS)
+          consumer="$(mktemp -d)"
+          cp examples/sdk-consumer/run.mts "$consumer/run.mts"
+          cd "$consumer"
+          printf '{"private":true,"type":"module"}\n' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund "$out/$package"
+          node run.mts > sdk.json
+          ./node_modules/.bin/pq-migrate verify --scenario reference-local --out reports
+          printf 'package=%s\n' "$package" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdk-release
+          path: ${{ runner.temp }}/sdk-release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub prerelease
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sdk-release
+          path: release
+      - name: Verify assets and publish
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+          PACKAGE: ${{ needs.package.outputs.package }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" "$PACKAGE" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "$TAG — local SDK preview" --generate-notes

@@ -6,6 +6,7 @@
 [![CodeQL](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml)
 [![Dependency audit](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml)
 [![SDK license: MIT](https://img.shields.io/badge/SDK%20license-MIT-blue)](LICENSE)
+[![SDK release workflow](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/release.yml/badge.svg)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/release.yml)
 [![Node.js 26.5.0](https://img.shields.io/badge/Node.js-26.5.0-339933?logo=nodedotjs)](.node-version)
 
 Version 0.1.1 is a local, synthetic test SDK for checking whether a smart
@@ -175,3 +176,17 @@ product backups, or vendored Safe binaries are required or distributed here.
 
 The SDK is [MIT-licensed](LICENSE). The source-only Alchemy conformance
 fixture retains its [separate GPL-3.0-or-later notice](LICENSES/README.md).
+
+
+## Release automation
+
+CI checks pull requests and updates to `main`. For a GitHub prerelease, the
+maintainer pushes a `vMAJOR.MINOR.PATCH` tag on a commit already in `main`,
+with the matching `package.json` version. The release workflow audits and
+tests the tagged source, builds a tarball, verifies its contents and a separate
+local installation, and publishes the tarball with its SHA-256 checksum.
+It does not publish to npm. Existing releases are not overwritten.
+
+To validate a tag without publishing, run the **SDK release** workflow
+manually with that existing tag. The resulting package is an Actions artifact;
+the publish job is skipped.
