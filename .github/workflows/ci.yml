@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.5.1
+          cache: false
+      - name: Stage locked dependencies, Safe artifacts and Solidity compiler
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run setup:safe
+          forge build --root fixtures/reference --use 0.8.30
+      - name: Verify synthetic SDK and contract fixtures
+        run: |
+          sha256sum -c docs/reference-fixture.sha256
+          npm run verify:local

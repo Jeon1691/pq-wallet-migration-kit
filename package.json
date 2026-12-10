@@ -49,5 +49,10 @@
   },
   "bin": {
     "pq-migrate": "./dist/cli.js"
+  },
+  "overrides": {
+    "ethers": {
+      "ws": "8.23.2"
+    }
   }
 }
