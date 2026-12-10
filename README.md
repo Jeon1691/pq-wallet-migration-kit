@@ -1,0 +1,164 @@
+# PQ Wallet Migration Kit
+
+Version 0.1.0 is a local, synthetic test SDK for checking whether a smart
+account retains its address after authorization changes, and which prior
+credentials still work. It is not a wallet or a live migration tool. It does
+not support mainnet, product backups, Hegotá, or PQ signatures. The source is
+experimental; the npm package is not published.
+
+Toolchain: Node 26.5.0, TypeScript 5.9.3, Foundry 1.5.1 (forge and anvil),
+cached Solidity 0.8.30. From this directory:
+
+```sh
+npm ci --ignore-scripts
+npm run setup:safe
+npm run verify:local
+```
+
+The smoke test starts an Anvil process on 127.0.0.1 with an ephemeral port and
+no prefunded accounts, reads its chain ID, then stops the instance. The Foundry
+checks run a copy of the earlier synthetic recovery reference fixture; they do
+not by themselves exercise a new-process restore. The separate Node CLI tests
+exercise the synthetic end-to-end flow below. See docs/reference-fixture.sha256
+for the copied inputs.
+
+## Import the SDK or install a local tarball
+
+Build and pack this workspace, then install the resulting tarball in a
+separate Node ESM project. The package stays marked private to prevent an
+accidental npm publish.
+
+```sh
+npm run build
+npm pack --ignore-scripts
+# In a separate Node ESM project:
+npm install --offline --ignore-scripts --no-audit /path/to/pq-wallet-migration-kit-0.1.0.tgz
+```
+
+Import by package name:
+
+```ts
+import { verifyLocalMigration } from "pq-wallet-migration-kit";
+
+const report = await verifyLocalMigration({ adapter: "independent" });
+if (report.exitCode !== 0) process.exitCode = report.exitCode;
+```
+
+The API creates a disposable loopback fixture and returns a versioned report
+without writing files. The reference CLI calls this same API and adds report
+files. Use `control: "omit-retirement"` or `control: "reject-recovery"` for
+the built-in controls. Invalid configuration rejects with `TypeError`;
+verification failures are report code 1 and unavailable evidence is code 2.
+Runtime prerequisites still include Foundry and the pinned local compiler.
+See [the adapter contract](docs/adapter-contract.md) and the
+[separate TypeScript consumer](examples/sdk-consumer/run.mts). This proves a
+local import, not npm distribution, external-team adoption or a frozen API.
+The Safe fixture remains a separate CLI scenario.
+
+## Run the v0.1 fixture
+
+```sh
+npm run verify -- verify --scenario reference-local --out artifacts/baseline
+npm run verify -- verify --scenario reference-local --out artifacts/no-retirement --control=omit-retirement
+```
+
+The second command is a deliberate negative control: exit 1 and MIG-02 FAIL
+are the expected results. Use `--control=reject-recovery` for a confirmed
+on-chain rejection (MIG-01 FAIL, MIG-02 NOT TESTED). Exit 0 means both
+checks and the baseline passed; exit 2 means the harness could not verify
+them. Read the directory printed as `REPORT_DIR=` for this run only. JSON
+and Markdown are published together under a new run directory; previous
+reports remain untouched. Reports include the fixture source and bytecode
+hashes plus tool versions when available.
+
+The fresh worker uses a temporary home and a private, short-lived **synthetic
+role manifest**, with the original process state unavailable. Anvil's unlocked
+test accounts stand in for signing devices; no wallet seed, true product
+backup, independent wallet implementation, or PQ cryptography is tested.
+The worker performs actual local approvals, and the runner checks state and
+receipts from the node outside it. App-signature, redelegation and separate
+re-enrollment are NOT TESTED in this CLI.
+
+## Adapter draft
+
+Use `--adapter=reference` (default) or `--adapter=independent` to use
+two separate synthetic implementations with the same verdict engine. See
+[the draft interface and example](docs/adapter-contract.md). This is evidence
+that the boundary works for two bundled fixtures, not external wallet
+adoption or cross-format backup recovery.
+
+## External implementation check: Safe 1.4.1
+
+```sh
+npm ci
+npm run setup:safe
+npm run verify -- verify --scenario safe-local --out artifacts/safe
+npm run verify -- verify --scenario safe-local --out artifacts/safe --control=omit-retirement
+```
+
+`setup:safe` retrieves the pinned official release package; the CLI does not
+need external connectivity once the fixture is installed. It verifies the
+integrity of the package, and the Safe runner verifies both artifact hashes
+again at run time. The upstream Safe implementation and proxy run unchanged
+on a disposable local Anvil chain. The test configures a 2-of-3 Safe, exports
+only ephemeral test credentials of two unchanged owners to a fresh worker,
+and changes the operational owner at the original proxy address. The worker
+never receives the old or new operational signer's private key. Payment
+before rotation uses the old signer plus a guardian; after rotation it uses
+the new signer plus the same guardian. The negative check keeps the guardian
+and replaces only the operational signer with the old one. The omitted-
+rotation control is expected to exit 1.
+
+This is an upstream smart-account integration check, not Safe Wallet UI,
+Safe Transaction Service, a product backup format, Safe team validation, or
+Hegotá/PQC verification. Safe-specific evidence decoding is in its own
+scenario, with the same verdict contract as the reference scenario. Safe-specific execution is available from source, not from the tarball.
+
+## Second restore from a new synthetic backup
+
+```sh
+npm run verify -- verify --scenario reference-local --out artifacts/second-restore --second-restore
+npm run verify -- verify --scenario reference-local --out artifacts/second-restore --second-restore --adapter=independent
+npm run verify -- verify --scenario reference-local --out artifacts/second-restore --second-restore --control=stale-second-backup
+```
+
+The last command intentionally exits 1. In the SDK the equivalent is
+`verifyLocalMigration({ secondRestore: true })` (optionally with a bundled
+adapter or the stale backup control). This scenario uses two different worker
+processes and temporary homes on the same disposable local chain; the second
+worker receives the new generation-1 synthetic backup, not prior worker state.
+It checks the same account and deployed code, unchanged recovery balance, a
+payment by the newest signer, and both payment and re-enrollment denials for
+the previous two signers. Backup contents are not included in the report.
+This is fixture-only, not production backup portability or a multi-wallet
+conformance claim.
+
+### Two owner rotations on the Safe fixture (source workspace only)
+
+```sh
+npm run verify -- verify --scenario safe-local --out artifacts/safe-second --second-restore
+npm run verify -- verify --scenario safe-local --out artifacts/safe-second --second-restore --control=omit-second-rotation
+```
+
+The Safe 1.4.1 proxy and 2-of-3 threshold stay the same; the same two
+synthetic co-owners authorize each replacement from separate worker
+processes. The newest owner plus a co-owner can pay; both former owner
+pairs are denied in the observed state. The control intentionally skips
+only the second swap and exits 1 because the intermediate owner can still
+pay. This is owner replacement on the local fixture, not permanent
+re-enrollment prevention, a Safe app backup restore, or a portable npm
+package feature.
+
+## Read the authority results
+
+`evaluateAuthorityCoverage` separates individual path verdicts from credential
+retirement. A confirmed surviving authorization is `NOT RETIRED`; denied
+observations with an incomplete authority inventory remain `UNVERIFIED`.
+Only complete, explicitly bounded evidence can give `CONFIRMED IN SCOPE`.
+For the pinned MSAAdvanced contract test and archived JSON converter, see the
+[authorization examples](examples/authority-transition/README.md). Archived
+conversion and an independent fresh contract run are different evidence.
+
+The public tree contains source, synthetic test fixtures, and an archived
+synthetic Foundry test report. No live wallet, test deployment, credentials,
+product backups, or vendored Safe binaries are required or distributed here.

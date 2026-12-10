@@ -1,0 +1,53 @@
+{
+  "name": "pq-wallet-migration-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/sdk.d.ts",
+      "import": "./dist/sdk.js"
+    }
+  },
+  "files": [
+    "dist/adapter.*",
+    "dist/adapters.*",
+    "dist/authority-report.*",
+    "dist/chain.*",
+    "dist/cli.js",
+    "dist/core.*",
+    "dist/fixture.*",
+    "dist/restore-worker.js",
+    "dist/sdk.*",
+    "dist/second-restore.*",
+    "dist/verdict.*",
+    "docs/adapter-contract.md",
+    "docs/reference-fixture.sha256",
+    "examples/independent-wallet/worker.mjs",
+    "examples/sdk-consumer/run.mts",
+    "fixtures/reference/foundry.toml",
+    "fixtures/reference/src/Recovery.sol",
+    "fixtures/reference/test/Recovery.t.sol"
+  ],
+  "engines": {
+    "node": "26.5.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "smoke:local": "npm run build --silent && node dist/smoke.js",
+    "test:fixture": "forge test --offline --root fixtures/reference",
+    "verify:local": "npm run typecheck && npm run smoke:local && npm run test:fixture && npm test",
+    "verify": "npm run build --silent && node dist/cli.js",
+    "test": "npm run build --silent && node --test test/*.test.mjs",
+    "setup:safe": "node scripts/fetch-safe-fixture.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "ethers": "6.17.0",
+    "typescript": "5.9.3"
+  },
+  "bin": {
+    "pq-migrate": "./dist/cli.js"
+  }
+}
