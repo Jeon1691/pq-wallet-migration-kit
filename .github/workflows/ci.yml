@@ -33,3 +33,13 @@ jobs:
         run: |
           sha256sum -c docs/reference-fixture.sha256
           npm run verify:local
+      - name: Verify on-chain PQ migration on disposable Anvil
+        run: |
+          bash examples/pq-evm/run.sh > pq-evm-report.json
+          cat pq-evm-report.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pq-evm-report
+          path: pq-evm-report.json
+          if-no-files-found: error
+          retention-days: 7

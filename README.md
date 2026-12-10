@@ -81,8 +81,9 @@ node --test test/pq-signature.test.mjs
 
 The test checks all 15 [NIST ACVP group-3 verification vectors](test/fixtures/nist-ml-dsa-65/README.md),
 plus local altered-input and length checks. This is not formal FIPS validation.
-No Solidity validator, smart-account signature path, PQ migration, or
-Ethereum leanXMSS/leanSPHINCS support is added by this verifier.
+This API does not add a production Solidity validator, ERC-4337 integration,
+or Ethereum leanXMSS/leanSPHINCS support. The separate [local EVM example](examples/pq-evm/README.md)
+tests a single synthetic ECDSA-to-ML-DSA-65 migration on Anvil.
 
 ## Run the v0.1 fixture
 
