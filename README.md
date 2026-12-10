@@ -3,6 +3,7 @@
 [![CI](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Jeon1691/pq-wallet-migration-kit?include_prereleases&label=release)](https://github.com/Jeon1691/pq-wallet-migration-kit/releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Jeon1691/pq-wallet-migration-kit/badge)](https://scorecard.dev/viewer/?uri=github.com/Jeon1691/pq-wallet-migration-kit)
+[![CodeQL](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml)
 [![Dependency audit](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml)
 [![Node.js 26.5.0](https://img.shields.io/badge/Node.js-26.5.0-339933?logo=nodedotjs)](.node-version)
 
