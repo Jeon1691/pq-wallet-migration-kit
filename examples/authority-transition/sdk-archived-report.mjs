@@ -32,14 +32,19 @@ function labeled(source,label) {
   assert.equal(rows[0].status,"PASS",label);
   return source+"/"+label;
 }
+const observedDomains = new Map([
+  ["payment","payment"],["userop-payment","payment"],["direct-payment","payment"],["runtime-payment","payment"],
+  ["erc1271","app-signature"],
+]);
 function evaluate(implementation,role,action,evidenceRef,expected="deny",observed="deny") {
+  const domain = observedDomains.get(action);
   return evaluateAuthorityCoverage({
     accountRef:implementation+"/synthetic-account",
     credentialRef:"former-signer",
     snapshotRef:evidenceRef,
     // Each row is scoped to its own archived observation; don't imply that
     // separate fixture runs shared a deployed account or canonical snapshot.
-    checks:[{role,action,evidenceRef,expected,observed}],
+    checks:[{role,action,evidenceRef,expected,observed,...(domain === undefined ? {} : {domain})}],
     inventory:{status:"not-enumerated"},
   });
 }

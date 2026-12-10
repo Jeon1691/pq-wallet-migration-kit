@@ -62,3 +62,44 @@ test("a failed observation remains ERROR even if inventory is complete", () => {
   assert.equal(report.checks[0].verdict,"ERROR");
   assert.equal(report.retirement,"UNVERIFIED");
 });
+
+const scopedPayment = {...payment,domain:"payment"};
+const scopedApp = {...app,domain:"app-signature"};
+const scopedRecovery = {...recovery,domain:"recovery",observed:"deny",evidenceRef:"fixture/recovery"};
+const scopedRedelegation = {role:"delegate",action:"replace-delegate",domain:"redelegation",expected:"deny",observed:"deny",evidenceRef:"fixture/delegate"};
+const domains = report => Object.fromEntries(report.authorityDomains.map(x => [x.domain,x.retirement]));
+
+test("retained app rights take precedence over missing evidence and denied payment", () => {
+  const report = evaluateAuthorityCoverage(input([scopedPayment,scopedApp]));
+  assert.deepEqual(domains(report),{payment:"UNVERIFIED","app-signature":"NOT RETIRED",redelegation:"UNVERIFIED",recovery:"UNVERIFIED"});
+  assert.equal(report.migrationRetirement,"NOT RETIRED");
+  assert.equal(report.checks[1].verdict,"PASS");
+});
+
+test("only enumerated, classified, observed denials verify all four authority domains", () => {
+  const checks = [scopedPayment,{...scopedApp,expected:"deny",observed:"deny"},scopedRedelegation,scopedRecovery];
+  const bindings = checks.map(({role,action,domain}) => ({role,action,domain}));
+  const inventory = {status:"enumerated",evidenceRef:"fixture/role-map",bindings};
+  const report = evaluateAuthorityCoverage(input(checks,inventory));
+  assert.deepEqual(Object.values(domains(report)),Array(4).fill("CONFIRMED IN SCOPE"));
+  assert.equal(report.migrationRetirement,"CONFIRMED IN SCOPE");
+
+  const missing = evaluateAuthorityCoverage(input(checks.slice(0,3),inventory));
+  assert.equal(domains(missing).recovery,"UNVERIFIED");
+  assert.equal(missing.migrationRetirement,"UNVERIFIED");
+
+  const missingCategory = evaluateAuthorityCoverage(input(checks.slice(0,3),{...inventory,bindings:bindings.slice(0,3)}));
+  assert.equal(domains(missingCategory).recovery,"UNVERIFIED");
+  assert.equal(missingCategory.migrationRetirement,"UNVERIFIED");
+
+  const unclassified = {role:"unclassified-role",action:"other",expected:"deny",observed:"deny",evidenceRef:"fixture/other"};
+  const incompleteMap = evaluateAuthorityCoverage(input([...checks,unclassified],{...inventory,bindings:[...bindings,unclassified]}));
+  assert.equal(incompleteMap.migrationRetirement,"UNVERIFIED");
+  assert.equal(evaluateAuthorityCoverage(input([...checks,{...unclassified,observed:"allow"}])).migrationRetirement,"NOT RETIRED");
+});
+
+test("rejects invalid domain names and contradictory classifications", () => {
+  assert.throws(()=>evaluateAuthorityCoverage(input([{...scopedPayment,domain:"payments"}])), /authority domain/);
+  const inventory = {status:"enumerated",evidenceRef:"fixture/role-map",bindings:[scopedPayment]};
+  assert.throws(()=>evaluateAuthorityCoverage(input([{...scopedPayment,domain:"recovery"}],inventory)), /domain.*inventory/);
+});
