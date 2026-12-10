@@ -56,3 +56,5 @@ export type {
   AuthorityBinding, AuthorityCheck, AuthorityCoverageInput,
   AuthorityCoverageReport, AuthorityDecision, AuthorityInventory,
 } from "./authority-report.js";
+
+export { verifyMlDsa65Signature, type MlDsa65VerificationInput } from "./pq-signature.js";

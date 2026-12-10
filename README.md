@@ -12,7 +12,7 @@
 Version 0.1.1 is a local, synthetic test SDK for checking whether a smart
 account retains its address after authorization changes, and which prior
 credentials still work. It is not a wallet or a live migration tool. It does
-not support mainnet, product backups, Hegotá, or PQ signatures. The source is
+not support mainnet, product backups, Hegotá, or on-chain PQ authorization. The source is
 experimental; the npm package is not published.
 
 Toolchain: Node 26.5.0, TypeScript 5.9.3, Foundry 1.5.1 (forge and anvil),
@@ -63,6 +63,26 @@ See [the adapter contract](docs/adapter-contract.md) and the
 [separate TypeScript consumer](examples/sdk-consumer/run.mts). This proves a
 local import, not npm distribution, external-team adoption or a frozen API.
 The Safe fixture remains a separate CLI scenario.
+
+## Verify a post-quantum signature off chain
+
+`verifyMlDsa65Signature({ publicKey, message, signature, context })` verifies
+pure external ML-DSA-65 (FIPS 204) using the pinned Node runtime's native
+crypto. Pass byte arrays: a 1,952-byte raw public key, the original message
+(not a pre-hash), a 3,309-byte raw signature, and an optional context of at
+most 255 bytes (empty by default). The result attests only that those bytes
+verify under that public key. The caller must separately establish whether
+the key belongs to the intended party and what the signed message authorizes.
+
+```sh
+npm run build
+node --test test/pq-signature.test.mjs
+```
+
+The test checks all 15 [NIST ACVP group-3 verification vectors](test/fixtures/nist-ml-dsa-65/README.md),
+plus local altered-input and length checks. This is not formal FIPS validation.
+No Solidity validator, smart-account signature path, PQ migration, or
+Ethereum leanXMSS/leanSPHINCS support is added by this verifier.
 
 ## Run the v0.1 fixture
 
