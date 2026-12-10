@@ -19,7 +19,7 @@ export async function safeRead(rpc:Rpc, iface:ethers.Interface, safe:string, nam
   return iface.decodeFunctionResult(name,data);
 }
 export async function safeExec(rpc:Rpc, iface:ethers.Interface, safe:string, payer:string,
-  signers:readonly ethers.Wallet[], to:string, amount:bigint, input="0x"):Promise<Tx> {
+  signers:readonly ethers.Wallet[], {to, amount, input = "0x"}: {to:string;amount:bigint;input?:string}):Promise<Tx> {
   // Zero gas/refund fields: the relayer pays the synthetic network fee.
   const args=[to,amount,input,0,0,0,0,ethers.ZeroAddress,ethers.ZeroAddress];
   const [nonce]=await safeRead(rpc,iface,safe,"nonce");

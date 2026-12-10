@@ -1,3 +1,4 @@
+import { mapSerial } from "./async-control.js";
 import { createHash } from "node:crypto";
 import { runWorker } from "./worker-io.js";
 import { ethers } from "ethers";
@@ -47,7 +48,7 @@ export async function verifySafe(control:Control, secondRestore = false, omitSec
       if (version!=="1.4.1") throw new Error("Unexpected Safe runtime version");
       environment.safeVersion=version;
       const owner=(who:string,block:string)=>safeRead(rpc,iface,safe,"isOwner",[who],block).then(x=>x[0]===true);
-      const send=(signer:ethers.Wallet,to:string,value:bigint)=>safeExec(rpc,iface,safe,payer,[signer,g1],to,value);
+      const send=(signer:ethers.Wallet,to:string,value:bigint)=>safeExec(rpc,iface,safe,payer,[signer,g1],{to,amount:value});
       const adapter:WalletAdapter={
         id:"safe-upstream",contractVersion:1,
         async exportBackup(setup) {
@@ -197,8 +198,7 @@ export async function verifySafe(control:Control, secondRestore = false, omitSec
       }
 
       stage="Safe former-owner pair checks after the second rotation";
-      const probes=[];
-      for (const signer of [old,fresh]) {
+      const probes = await mapSerial([old, fresh], async signer => {
         const b=await latest(rpc);
         const start=await readSafeState(b.number);
         const payment=await send(signer,recipient,PAYMENT_AMOUNT);
@@ -218,10 +218,10 @@ export async function verifySafe(control:Control, secondRestore = false, omitSec
           recipientDelta===0n && accountDelta===0n && observed.nonce===start.nonce;
         const pairPaid=stillOwner && denial===null && receipt.status==="0x1" && policyUnchanged &&
           recipientDelta===PAYMENT_AMOUNT && accountDelta===-PAYMENT_AMOUNT && observed.nonce===start.nonce+1n;
-        probes.push({formerOwner:signer.address,stillOwner,rejection:denial,recipientDelta:String(recipientDelta),
+        return {formerOwner:signer.address,stillOwner,rejection:denial,recipientDelta:String(recipientDelta),
           accountDelta:String(accountDelta),nonceBefore:String(start.nonce),nonceAfter:String(observed.nonce),
-          pairDenied,pairPaid,...evidence(receipt)});
-      }
+          pairDenied,pairPaid,...evidence(receipt)};
+      });
       const observedControl=probes[0]?.pairDenied===true && probes[1]?.pairPaid===true;
       const proofs = { account: safe, probes };
       if (!omitSecondRotation) {

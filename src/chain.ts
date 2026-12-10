@@ -1,3 +1,4 @@
+import { pollUntil } from "./async-control.js";
 import { foundryTool } from "./local-tools.js";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -28,7 +29,7 @@ export function makeRpc(port: number) {
   };
 }
 export type Rpc = ReturnType<typeof makeRpc>;
-export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSignal) => Promise<T>, accountCount: 6 | 7 = 6): Promise<T> {
+export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSignal) => Promise<T>, accountCount: 0 | 6 | 7 = 6): Promise<T> {
   const child = spawn(foundryTool("anvil"), ["--host","127.0.0.1","--port","0","--chain-id","31337","--hardfork","cancun","--accounts",String(accountCount)], {stdio:["ignore","pipe","pipe"]});
   const cancellation = new AbortController();
   const cancel = () => { cancellation.abort(); child.kill(); };
@@ -69,15 +70,10 @@ export async function submit(rpc: Rpc, tx: Tx): Promise<Receipt> {
 }
 export async function readReceipt(rpc: Rpc, hash: string): Promise<Receipt> {
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error("Invalid transaction hash");
-  for (let i=0;i<20;i++) {
-    const receipt = await rpc<Receipt|null>("eth_getTransactionReceipt",[hash]);
-    if (receipt) {
-      if (receipt.transactionHash !== hash) throw new Error("Receipt hash differs");
-      const block = await rpc<Block>("eth_getBlockByNumber",[receipt.blockNumber,false]);
-      if (block.hash !== receipt.blockHash || block.number !== receipt.blockNumber) throw new Error("Receipt block differs");
-      return receipt;
-    }
-    await new Promise(resolve => setTimeout(resolve,50));
-  }
-  throw new Error("Missing transaction receipt");
+  const receipt = await pollUntil(() => rpc<Receipt | null>("eth_getTransactionReceipt", [hash]), 20, 50);
+  if (!receipt) throw new Error("Missing transaction receipt");
+  if (receipt.transactionHash !== hash) throw new Error("Receipt hash differs");
+  const block = await rpc<Block>("eth_getBlockByNumber", [receipt.blockNumber, false]);
+  if (block.hash !== receipt.blockHash || block.number !== receipt.blockNumber) throw new Error("Receipt block differs");
+  return receipt;
 }

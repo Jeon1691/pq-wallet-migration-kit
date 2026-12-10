@@ -1,3 +1,4 @@
+import { pollUntil } from "../../dist/async-control.js";
 import { foundryTool } from "../../dist/local-tools.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -102,11 +103,7 @@ async function run([name, chainId, host, block, expectedBlockHash]) {
       const tx = {from: sponsor, data, gas: quantity(txGas), value: quantity(value),
         maxFeePerGas: quantity(maxFee), maxPriorityFeePerGas: quantity(tip), ...(to ? {to} : {})};
       const hash = await rpc("eth_sendTransaction", [tx]);
-      let receipt;
-      for (let i=0; i<20 && !receipt; ++i) {
-        receipt = await rpc("eth_getTransactionReceipt", [hash]);
-        if (!receipt) await new Promise(resolve => setTimeout(resolve,150));
-      }
+      const receipt = await pollUntil(() => rpc("eth_getTransactionReceipt", [hash]), 20, 150);
       assert.ok(receipt, "Synthetic transaction stayed pending");
       assert.equal(receipt.status, "0x1", "Local transaction reverted");
       return receipt;

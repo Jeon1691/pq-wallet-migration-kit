@@ -1,3 +1,4 @@
+import { mapSerial } from "./async-control.js";
 import type { WalletAdapter } from "./adapter.js";
 import { RpcError, submit, type Block, type Receipt, type Rpc, type Tx } from "./chain.js";
 import { approval, balance, payment, PAYMENT_AMOUNT, selector, view, words } from "./fixture.js";
@@ -50,12 +51,10 @@ export async function verifySecondRestore(c: Context) {
   if (!Array.isArray(hashes) || hashes.length < 1 || hashes.length > 2 || new Set(hashes).size!==hashes.length) {
     throw new Error("Invalid second recovery receipt list");
   }
-  const approvals: Receipt[]=[];
-  for (const [index,hash] of hashes.entries()) {
-    const receipt=await c.checkSubmission(rpc,hash,approval(index===0?device:helper,account,successor,approve,BigInt(expectedGeneration)));
-    if (BigInt(receipt.blockNumber)<=BigInt(approvals.at(-1)?.blockNumber ?? before.number)) throw new Error("Second recovery receipts out of order");
-    approvals.push(receipt);
-  }
+  const approvals = await Promise.all(hashes.map((hash, index) => c.checkSubmission(
+    rpc, hash, approval(index === 0 ? device : helper, account, successor, approve, BigInt(expectedGeneration)))));
+  const ordered = approvals.every((r, i) => BigInt(r.blockNumber) > BigInt(approvals[i - 1]?.blockNumber ?? before.number));
+  if (!ordered) throw new Error("Second recovery receipts out of order");
   const restoredBlock=await latest();
   const restored=await getState(restoredBlock);
   const rejected=approvals.find(r=>r.status==="0x0");
@@ -105,17 +104,16 @@ export async function verifySecondRestore(c: Context) {
     return {...receiptEvidence(receipt),policySelector,unchanged:stable,denied:policySelector===expected && receipt.status==="0x0" && stable};
   }
   const notOwner=selector("NotOwner()");
-  const spendProbes=[];
-  for (const retired of [old,intermediate]) spendProbes.push({retired,...await confirmDenial(payment(retired,account,recipient),notOwner)});
+  const spendProbes = await mapSerial([old, intermediate], async retired => ({
+    retired, ...await confirmDenial(payment(retired, account, recipient), notOwner),
+  }));
   cases.push(mark("MIG-04",spendProbes.every(x=>x.denied)?"PASS":"FAIL","Both retired signers are denied payment after the second restore",{probes:spendProbes}));
 
   const badSuccessor=selector("BadSuccessor()");
-  const reenrollProbes=[];
-  for (const retired of [old,intermediate]) {
-    for (const factor of [device,helper]) {
-      reenrollProbes.push({retired,factor,...await confirmDenial(approval(factor,account,retired,approve,2n),badSuccessor)});
-    }
-  }
+  const reenrollPairs = [old, intermediate].flatMap(retired => [device, helper].map(factor => ({ retired, factor })));
+  const reenrollProbes = await mapSerial(reenrollPairs, async ({ retired, factor }) => ({
+    retired, factor, ...await confirmDenial(approval(factor, account, retired, approve, 2n), badSuccessor),
+  }));
   cases.push(mark("RECOVERY-REENROLL",reenrollProbes.every(x=>x.denied)?"PASS":"FAIL",
     "Both recovery factors are denied re-enrolling either former signer",{probes:reenrollProbes}));
 }

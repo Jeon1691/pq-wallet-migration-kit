@@ -40,12 +40,15 @@ async function main() {
     wordAddress(from);wordAddress(to);
     const hash=await rpc("eth_sendTransaction",[{from,to,data,gas:"0xf4240"}]);
     if (typeof hash!=="string" || !/^0x[a-f0-9]{64}$/i.test(hash)) throw new Error("Invalid hash");
-    for (let attempt=0;attempt<30;attempt++) {
-      const receipt=await rpc("eth_getTransactionReceipt",[hash]);
-      if (receipt) return {hash,reverted:receipt.status==="0x0"};
-      await new Promise(resolve=>setTimeout(resolve,50));
+    // Keep this example independent of SDK helpers and check only one receipt at a time.
+    async function waitForReceipt(remaining) {
+      const receipt = await rpc("eth_getTransactionReceipt", [hash]);
+      if (receipt) return { hash, reverted: receipt.status === "0x0" };
+      if (remaining === 1) throw new Error("Receipt missing");
+      await new Promise(resolve => setTimeout(resolve, 50));
+      return waitForReceipt(remaining - 1);
     }
-    throw new Error("Receipt missing");
+    return waitForReceipt(30);
   }
   if (mode==="restore") {
     if ((input.generation!==undefined && (input.generation!=="1" || input.generation!==generation)) || input.format!=="independent-local-v1" || !Array.isArray(input.approvers) || input.approvers.length!==2 || !["0","1"].includes(generation)) throw new Error("Invalid synthetic backup");

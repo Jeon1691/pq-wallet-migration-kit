@@ -18,7 +18,7 @@ async function main() {
   if (index<0) throw new Error("Old owner absent");
   const previous=index===0?"0x0000000000000000000000000000000000000001":owners[index-1];
   const payload=iface.encodeFunctionData("swapOwner",[previous,old,successor]);
-  const tx=await safeExec(rpc,iface,data.account,payer,signers,data.account,0n,payload);
+  const tx=await safeExec(rpc,iface,data.account,payer,signers,{to:data.account,amount:0n,input:payload});
   const receipt=await submit(rpc,tx);
   process.stdout.write(JSON.stringify([receipt.transactionHash]));
 }

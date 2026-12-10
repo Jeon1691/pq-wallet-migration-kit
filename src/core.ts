@@ -49,11 +49,12 @@ export async function verifyReference(control: Control, adapter: WalletAdapter=r
       if (!deployer || !old || !device || !helper || !newKey || !recipient || new Set(accounts).size !== accounts.length) throw new Error("Fixture accounts unavailable");
       stage = "fixture identity and build";
       const manifest = await readFile(manifestPath,"utf8");
-      for (const name of pinnedFiles) {
-        const hash = sha256(await readFile(join(root,name)));
+      const [sourceHash] = await Promise.all(pinnedFiles.map(async name => {
+        const hash = sha256(await readFile(join(root, name)));
         if (!manifest.split("\n").includes(hash + "  fixtures/reference/" + name)) throw new Error("Fixture hash mismatch");
-        if (name === "src/Recovery.sol") environment.sourceSha256 = hash;
-      }
+        return hash;
+      }));
+      environment.sourceSha256 = sourceHash ?? null;
       const buildDir = await mkdtemp(join(tmpdir(),"pqkit-build-"));
       let bytecode: string;
       let notOwner: string;
@@ -93,11 +94,8 @@ export async function verifyReference(control: Control, adapter: WalletAdapter=r
         if (secondRestore) firstBackup = Uint8Array.from(backup);
         const hashes = await adapter.restore({backup,port,signal,successor:newKey,expectedGeneration});
         if (!Array.isArray(hashes) || hashes.length<1 || hashes.length>2 || new Set(hashes).size!==hashes.length) throw new Error("Invalid adapter receipt list");
-        const approvals: Receipt[] = [];
-        for (const [index,hash] of hashes.entries()) {
-          const from = index === 0 ? device : helper;
-          approvals.push(await checkSubmission(rpc,hash,approval(from,account,newKey,approveSelector,BigInt(expectedGeneration))));
-        }
+        const approvals = await Promise.all(hashes.map((hash, index) =>
+          checkSubmission(rpc, hash, approval(index === 0 ? device : helper, account, newKey, approveSelector, BigInt(expectedGeneration)))));
         const rejected = approvals.find(r=>r.status==="0x0");
         if (!rejected && (approvals.length!==2 || approvals.some(r=>r.status!=="0x1"))) throw new Error("Incomplete approval receipts");
         const restored = await latest(rpc);

@@ -1,3 +1,4 @@
+import { mapSerial } from "../../dist/async-control.js";
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -33,7 +34,7 @@ async function safe(archive) {
   const [impl,proxy]=await Promise.all([safeArtifact('Safe'),safeArtifact('SafeProxy')]);
   const si=new ethers.Interface(impl.abi), hi=new ethers.Interface(standard.abi);
   const cases=[];
-  for(const omit of [false,true]) await withChain(async (_,rpc)=>{
+  await mapSerial([false, true], omit => withChain(async (_,rpc)=>{
     const [payer,adminFixture]=await rpc('eth_accounts');
     const keys=Array.from({length:4},()=>ethers.Wallet.createRandom());
     const [old,g1,g2,fresh]=keys;
@@ -49,7 +50,7 @@ async function safe(archive) {
     const oldSig=sig(old);
     assert.equal(await valid(old),magic);
     const action=plain('enableModule',[adminFixture]);
-    const admin=(x)=>safeExec(rpc,si,acc,payer,[x,g1],acc,0n,action);
+    const admin=(x)=>safeExec(rpc,si,acc,payer,[x,g1],{to:acc,amount:0n,input:action});
     const enabled=()=>safeRead(rpc,si,acc,'isModuleEnabled',[adminFixture]).then(v=>v[0]);
     assert.equal(await enabled(),false);
     const snapshot=await rpc('evm_snapshot');
@@ -63,7 +64,7 @@ async function safe(archive) {
       mark(cases,'Omit owner swap: old pair still validates app signature and can enable module');
       return;
     }
-    const rotation=await submit(rpc,await safeExec(rpc,si,acc,payer,[g1,g2],acc,0n,plain('swapOwner',[ethers.toBeHex(1,20),old.address,fresh.address])));
+    const rotation=await submit(rpc,await safeExec(rpc,si,acc,payer,[g1,g2],{to:acc,amount:0n,input:plain('swapOwner',[ethers.toBeHex(1,20),old.address,fresh.address])}));
     assert.equal(rotation.status,'0x1');
     assert.equal((await safeRead(rpc,si,acc,'isOwner',[old.address]))[0],false);
     assert.equal((await safeRead(rpc,si,acc,'isOwner',[fresh.address]))[0],true);
@@ -81,7 +82,7 @@ async function safe(archive) {
     assert.equal((await submit(rpc,await admin(fresh))).status,'0x1');
     assert.equal(await enabled(),true);
     mark(cases,'Enable-module action: old pair valid before and rejected after; new pair succeeds',{blockHash:denied.blockHash});
-  });
+  }));
   return {implementation:'Safe 1.4.1 + configured CompatibilityFallbackHandler',cases};
 }
 
@@ -108,12 +109,12 @@ async function ambire(src,compiler) {
   const {getProxyDeployBytecode}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
   const ai=new ethers.Interface(impl.abi);
   const cases=[];
-  for(const omit of [false,true]) await withChain(async (_,rpc)=>{
+  await mapSerial([false, true], omit => withChain(async (_,rpc)=>{
     const [admin,oldSigner,newSigner,recipient,managed]=Array.from({length:5},()=>ethers.Wallet.createRandom());
     const [payer]=await rpc('eth_accounts');
     const master=await deploy(rpc,payer,'0x'+impl.evm.bytecode.object);
     const acc=await deploy(rpc,payer,getProxyDeployBytecode(master,[admin,oldSigner].map(x=>({addr:x.address,hash:one})),{privSlot:ethers.id('ambire.smart.contracts.storage')}));
-    for(const actor of [admin,oldSigner,newSigner]) await rpc('anvil_setBalance',[actor.address,'0x10000000000000000']);
+    await Promise.all([admin,oldSigner,newSigner].map(actor => rpc('anvil_setBalance', [actor.address,'0x10000000000000000'])));
     assert.equal((await submit(rpc,{from:payer,to:acc,value:'0x1000'})).status,'0x1');
     const priv=(x)=>safeRead(rpc,ai,acc,'privileges',[x.address]).then(v=>v[0]);
     assert.equal(await priv(admin),one);
@@ -161,7 +162,8 @@ async function ambire(src,compiler) {
     assert.equal(await priv(oldSigner),ethers.ZeroHash);
     assert.equal(await valid(oldSig),'0xffffffff');
     mark(cases,'ERC-1271: old valid before and rejected after; new valid',{blockHash:rotate.blockHash});
-    for(const [label,calls] of [['Native executeBySender payment',pay],['Privilege administration',man]]) {
+    // Probes submit mined transactions on the same account; keep them ordered.
+    await mapSerial([['Native executeBySender payment',pay],['Privilege administration',man]], async ([label,calls]) => {
       const p=await balance(rpc,recipient.address), a=await balance(rpc,acc);
       await assert.rejects(rpc('eth_call',[{from:oldSigner.address,to:acc,data:data(calls)},'latest']),e=>decodeError(e)==='INSUFFICIENT_PRIVILEGE');
       const rec=await call(oldSigner,calls);
@@ -170,10 +172,10 @@ async function ambire(src,compiler) {
       assert.equal(await balance(rpc,acc),a);
       assert.equal(await priv(managed),ethers.ZeroHash);
       mark(cases,label+': former privileged sender rejected after rotation',{blockHash:rec.blockHash});
-    }
+    });
     assert.equal((await call(newSigner,man)).status,'0x1');
     assert.equal(await priv(managed),one);
-  });
+  }));
   return {implementation:'Ambire v2 proxy / executeBySender',commit,compiler:solc.version(),cases};
 }
 const run = new Map([['safe', safe], ['ambire', ambire]]).get(mode);
