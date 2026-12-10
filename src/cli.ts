@@ -64,4 +64,5 @@ async function main() {
     process.exitCode=result.exitCode;
   } finally { await rm(staging,{recursive:true,force:true}); }
 }
-main().catch(() => { console.error("Migration Kit could not produce a report"); process.exitCode=2; });
+try { await main(); }
+catch { console.error("Migration Kit could not produce a report"); process.exitCode = 2; }

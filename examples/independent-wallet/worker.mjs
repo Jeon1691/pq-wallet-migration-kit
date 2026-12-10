@@ -1,21 +1,27 @@
 // Standalone synthetic example. No Kit core, ABI helper, or RPC imports.
-import { readFile } from "node:fs/promises";
 const prefix = /^0x[0-9a-fA-F]{40}$/;
 const wordAddress = (value) => {
   if (typeof value!=="string" || !prefix.test(value)) throw new Error("Invalid address");
   return value.slice(2).toLowerCase().padStart(64,"0");
 };
 const wordNumber = (value) => {
-  if (typeof value!=="string" || !/^(0|[1-9][0-9]{0,77})$/.test(value)) throw new Error("Invalid quantity");
+  if (typeof value!=="string" || !/^(0|[1-9]\d{0,77})$/.test(value)) throw new Error("Invalid quantity");
   const hex=BigInt(value).toString(16);
   if (hex.length>64) throw new Error("Quantity out of range");
   return hex.padStart(64,"0");
 };
 async function main() {
-  const [, , file, mode, rawPort, successor, generation] = process.argv;
+  const [, , mode, rawPort, successor, generation] = process.argv;
   const port=Number(rawPort);
   if (!Number.isInteger(port) || port<1 || port>65535) throw new Error("Invalid local port");
-  const input=JSON.parse(await readFile(file,"utf8"));
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of process.stdin) {
+    size += chunk.byteLength;
+    if (size > 65_536) throw new Error("Synthetic worker input too large");
+    chunks.push(chunk);
+  }
+  const input = JSON.parse(Buffer.concat(chunks, size).toString("utf8"));
   let id=0;
   async function rpc(method, params=[]) {
     const requestId=++id;

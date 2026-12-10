@@ -18,7 +18,7 @@ const suite = "test/account/MigrationConformance.t.sol:AlchemySecondTransitionTe
 const tests = JSON.parse(artifact)[suite]?.test_results;
 const normal = "test_SecondTransitionAllScopedPaths()";
 const control = "test_SecondTransitionWithRetainedAppRole()";
-assert.deepEqual(Object.keys(tests ?? {}).sort(),[normal,control].sort(),"Unexpected Foundry test set");
+assert.deepEqual(new Set(Object.keys(tests ?? {})), new Set([normal, control]),"Unexpected Foundry test set");
 
 function scenario(test,keepApp) {
   assert.equal(tests[test]?.status,"Success",test);

@@ -1,3 +1,4 @@
+import { foundryTool } from "./local-tools.js";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
@@ -25,7 +26,7 @@ export type Control = "omit-retirement" | "reject-recovery" | "stale-second-back
 async function checkSubmission(rpc:Rpc, hash:string, expected: {from:string; to?:string; data?:string}) {
   const receipt=await readReceipt(rpc,hash);
   const t=await rpc<{from:string;to:string;input:string;blockHash:string;value:string}|null>("eth_getTransactionByHash",[hash]);
-  if (!t || t.from.toLowerCase()!==expected.from.toLowerCase() || t.to.toLowerCase()!==expected.to?.toLowerCase()
+  if (t?.from.toLowerCase()!==expected.from.toLowerCase() || t.to.toLowerCase()!==expected.to?.toLowerCase()
     || t.input!==expected.data || t.blockHash!==receipt.blockHash || BigInt(t.value)!==0n) {
     throw new Error("Adapter transaction does not match scenario");
   }
@@ -57,9 +58,9 @@ export async function verifyReference(control: Control, adapter: WalletAdapter=r
       let bytecode: string;
       let notOwner: string;
       try {
-        environment.forgeVersion = (await run("forge",["--version"],{timeout:5000,signal})).stdout.split("\n")[0] ?? null;
+        environment.forgeVersion = (await run(foundryTool("forge"),["--version"],{timeout:5000,signal})).stdout.split("\n")[0] ?? null;
         const out = join(buildDir,"out");
-        await run("forge",["build","--offline","--root",root,"--out",out,"--cache-path",join(buildDir,"cache")],{timeout:30000,signal});
+        await run(foundryTool("forge"),["build","--offline","--root",root,"--out",out,"--cache-path",join(buildDir,"cache")],{timeout:30000,signal});
         const artifact = JSON.parse(await readFile(join(out,"Recovery.sol/Recovery.json"),"utf8")) as {bytecode:{object:string}; abi:{type:string;name?:string;inputs?:unknown[]}[]};
         bytecode = artifact.bytecode.object;
         if (!/^0x(?:[0-9a-f]{2})+$/i.test(bytecode)) throw new Error("Fixture not compiled");

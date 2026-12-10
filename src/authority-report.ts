@@ -43,6 +43,26 @@ function key(binding: AuthorityBinding) {
 }
 const decided = (value: unknown): value is AuthorityDecision => value === "allow" || value === "deny";
 
+function inventoryBindings(inventory: AuthorityInventory) {
+  const required = new Map<string, AuthorityBinding>();
+  let evidenceRef: string | null = null;
+  if (inventory.status === "enumerated") {
+    evidenceRef = ref(inventory.evidenceRef, "inventory evidence reference");
+    if (!Array.isArray(inventory.bindings)) throw new TypeError("Expected inventoried bindings");
+    for (const binding of inventory.bindings) {
+      const id = key(binding);
+      if (required.has(id)) throw new TypeError("Duplicate inventoried binding");
+      required.set(id, { role:binding.role, action:binding.action });
+    }
+  }
+  return { required, evidenceRef };
+}
+function authorityVerdict(expected: AuthorityDecision, observed: AuthorityCheck["observed"]): Status {
+  if (observed === "error") return "ERROR";
+  if (observed === "not-tested") return "NOT TESTED";
+  return observed === expected ? "PASS" : "FAIL";
+}
+
 /** Evaluates one declared scope and snapshot; it does not fetch or attest evidence. */
 export function evaluateAuthorityCoverage(input: AuthorityCoverageInput): AuthorityCoverageReport {
   const { accountRef, credentialRef, snapshotRef, checks, inventory } = input;
@@ -53,17 +73,7 @@ export function evaluateAuthorityCoverage(input: AuthorityCoverageInput): Author
   if (inventory?.status !== "enumerated" && inventory?.status !== "not-enumerated") {
     throw new TypeError("Invalid inventory status");
   }
-  const required = new Map<string, AuthorityBinding>();
-  let inventoryEvidenceRef: string | null = null;
-  if (inventory.status === "enumerated") {
-    inventoryEvidenceRef = ref(inventory.evidenceRef, "inventory evidence reference");
-    if (!Array.isArray(inventory.bindings)) throw new TypeError("Expected inventoried bindings");
-    for (const binding of inventory.bindings) {
-      const id = key(binding);
-      if (required.has(id)) throw new TypeError("Duplicate inventoried binding");
-      required.set(id, { role:binding.role, action:binding.action });
-    }
-  }
+  const { required, evidenceRef: inventoryEvidenceRef } = inventoryBindings(inventory);
   const seen = new Set<string>();
   const missing = new Map(required);
   const rows = checks.map((check: AuthorityCheck) => {
@@ -81,17 +91,17 @@ export function evaluateAuthorityCoverage(input: AuthorityCoverageInput): Author
     }
     if (hasObservation || evidenceRef !== undefined) ref(evidenceRef,"observation evidence reference");
     if (hasObservation) missing.delete(id);
-    const verdict: Status = hasObservation ? observed === expected ? "PASS" : "FAIL"
-      : observed === "error" ? "ERROR" : "NOT TESTED";
+    const verdict = authorityVerdict(expected, observed);
     return {role,action,expected,observed,...(evidenceRef === undefined ? {} : {evidenceRef}),verdict};
   });
   const complete = inventory.status === "enumerated" && missing.size === 0;
+  let retirement: AuthorityCoverageReport["retirement"] = complete ? "CONFIRMED IN SCOPE" : "UNVERIFIED";
+  if (rows.some(check => check.observed === "allow")) retirement = "NOT RETIRED";
   return {
     schemaVersion:1,accountRef,credentialRef,snapshotRef,checks:rows,
     coverage:{status:complete ? "complete" : "partial",
       inventoryCount:inventory.status === "enumerated" ? required.size : null,
       inventoryEvidenceRef,missingBindings:[...missing.values()]},
-    retirement:rows.some(check=>check.observed === "allow") ? "NOT RETIRED"
-      : complete ? "CONFIRMED IN SCOPE" : "UNVERIFIED",
+    retirement,
   };
 }

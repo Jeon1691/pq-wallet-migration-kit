@@ -1,8 +1,9 @@
+import { foundryTool } from "./local-tools.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
-const anvil = spawn("anvil", [
+const anvil = spawn(foundryTool("anvil"), [
   "--host", "127.0.0.1", "--port", "0", "--chain-id", "31337",
   "--hardfork", "cancun", "--accounts", "0",
 ], { stdio: ["ignore", "pipe", "pipe"] });

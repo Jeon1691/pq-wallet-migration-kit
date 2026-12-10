@@ -1,10 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
+import { runWorker } from "./worker-io.js";
 import { ethers } from "ethers";
 import { readReceipt, RpcError, submit, withChain, type Receipt, type Rpc, type Block } from "./chain.js";
 import { balance, FIXTURE_BALANCE, PAYMENT_AMOUNT, funding, checkAddress } from "./fixture.js";
@@ -13,7 +8,6 @@ import { safeArtifact, safeExec, safeRead } from "./safe-common.js";
 import { type Control } from "./core.js";
 import { finishCases, mark, type Case } from "./verdict.js";
 
-const run=promisify(execFile);
 const latest=(rpc:Rpc)=>rpc<Block>("eth_getBlockByNumber",["latest",false]);
 const evidence=(r:Receipt)=>({receiptStatus:r.status,transactionHash:r.transactionHash,blockHash:r.blockHash});
 async function deploy(rpc:Rpc,payer:string,data:string) {
@@ -62,17 +56,12 @@ export async function verifySafe(control:Control, secondRestore = false, omitSec
             ...(setup.generation==="1" ? {generation:"1",replaces:fresh.address} : {})}),"utf8");
         },
         async restore(req) {
-          const cwd=await mkdtemp(join(tmpdir(),"pqkit-safe-restore-"));
-          try {
-            const file=join(cwd,"backup.json");
-            await writeFile(file,req.backup,{mode:0o600,flag:"wx"});
-            const result=await run(process.execPath,[
-              fileURLToPath(new URL("./safe-worker.js",import.meta.url)),file,String(req.port),req.successor,req.expectedGeneration==="1"?fresh.address:old.address,payer,req.expectedGeneration,
-            ],{cwd,env:{HOME:cwd,TMPDIR:cwd},timeout:15000,signal:req.signal});
-            const hashes=JSON.parse(result.stdout) as unknown;
-            if (!Array.isArray(hashes) || hashes.length!==1 || typeof hashes[0]!=="string") throw new Error("Invalid recovery result");
-            return hashes as string[];
-          } finally { await rm(cwd,{recursive:true,force:true}); }
+          const hashes = await runWorker(new URL("./safe-worker.js", import.meta.url), req.backup, [
+            String(req.port), req.successor, req.expectedGeneration === "1" ? fresh.address : old.address,
+            payer, req.expectedGeneration,
+          ], req.signal);
+          if (!Array.isArray(hashes) || hashes.length !== 1 || typeof hashes[0] !== "string") throw new Error("Invalid recovery result");
+          return hashes as string[];
         },
         async submitPayment(req) {
           if(req.account!==safe || req.signer!==fresh.address || req.port!==port) throw new Error("Wrong Safe payment");
@@ -234,10 +223,15 @@ export async function verifySafe(control:Control, secondRestore = false, omitSec
           pairDenied,pairPaid,...evidence(receipt)});
       }
       const observedControl=probes[0]?.pairDenied===true && probes[1]?.pairPaid===true;
-      cases.push(mark("MIG-04",omitSecondRotation ? observedControl?"FAIL":"ERROR" : probes.every(x=>x.pairDenied)?"PASS":"FAIL",
-        omitSecondRotation ? observedControl?"Omitting the second rotation leaves the intermediate owner able to pay (expected control)"
-          :"Omission control did not produce its expected result"
-          :"Both former owner pairs are rejected without payment or Safe nonce changes",{account:safe,probes}));
+      const proofs = { account: safe, probes };
+      if (!omitSecondRotation) {
+        cases.push(mark("MIG-04", probes.every(x => x.pairDenied) ? "PASS" : "FAIL",
+          "Both former owner pairs are rejected without payment or Safe nonce changes", proofs));
+      } else {
+        cases.push(mark("MIG-04", observedControl ? "FAIL" : "ERROR",
+          observedControl ? "Omitting the second rotation leaves the intermediate owner able to pay (expected control)"
+            : "Omission control did not produce its expected result", proofs));
+      }
     });
   } catch {
     cases.push(mark("HARNESS","ERROR","Could not obtain reliable evidence at stage: "+stage));

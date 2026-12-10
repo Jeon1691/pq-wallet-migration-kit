@@ -1,3 +1,4 @@
+import { foundryTool } from "./local-tools.js";
 import { execFileSync } from "node:child_process";
 import { Rpc, Tx, quantity } from "./chain.js";
 
@@ -12,7 +13,7 @@ export function words(...values: (string|bigint)[]) {
   return values.map(v => typeof v === "bigint" ? v.toString(16).padStart(64,"0") : v.slice(2).padStart(64,"0")).join("");
 }
 export function selector(signature: string) {
-  const value = execFileSync("cast",["sig",signature],{encoding:"utf8",timeout:5000}).trim();
+  const value = execFileSync(foundryTool("cast"),["sig",signature],{encoding:"utf8",timeout:5000}).trim();
   if (!/^0x[0-9a-f]{8}$/.test(value)) throw new Error("Invalid fixture selector");
   return value;
 }

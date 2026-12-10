@@ -59,6 +59,10 @@ files. Use `control: "omit-retirement"` or `control: "reject-recovery"` for
 the built-in controls. Invalid configuration rejects with `TypeError`;
 verification failures are report code 1 and unavailable evidence is code 2.
 Runtime prerequisites still include Foundry and the pinned local compiler.
+Node helpers use `~/.foundry/bin` and never search `PATH`. If you installed
+Foundry elsewhere, set `PQKIT_FOUNDRY_BIN` to its trusted absolute bin directory.
+Synthetic worker inputs are sent over bounded standard input, not passed by
+file path or placed in a worker's argument list.
 See [the adapter contract](docs/adapter-contract.md) and the
 [separate TypeScript consumer](examples/sdk-consumer/run.mts). This proves a
 local import, not npm distribution, external-team adoption or a frozen API.

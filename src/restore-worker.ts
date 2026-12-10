@@ -1,12 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { readWorkerInput } from "./worker-io.js";
 import { makeRpc, submit } from "./chain.js";
 import { approval, CANARY, checkAddress, type Backup } from "./fixture.js";
 
 async function restore() {
-  const [, , name, port, next, generation] = process.argv;
+  const [, , port, next, generation] = process.argv;
   checkAddress(next);
-  if (!name || !port || (generation !== "0" && generation !== "1")) throw new Error("Fixture input missing");
-  const b = JSON.parse(await readFile(name,"utf8")) as Backup;
+  if (!port || (generation !== "0" && generation !== "1")) throw new Error("Fixture input missing");
+  const b = await readWorkerInput() as Backup;
   if ((b.generation !== undefined && (b.generation !== "1" || b.generation !== generation)) || b.version !== 1 || b.marker !== CANARY || !/^0x[0-9a-f]{8}$/.test(b.approveSelector)) throw new Error("Invalid synthetic backup");
   for (const a of [b.account,b.device,b.helper]) checkAddress(a);
   const rpc = makeRpc(Number(port));
@@ -19,4 +19,5 @@ async function restore() {
   }
   process.stdout.write(JSON.stringify(txHashes));
 }
-restore().catch(() => { process.stderr.write("Synthetic recovery worker failed\n"); process.exitCode=2; });
+try { await restore(); }
+catch { process.stderr.write("Synthetic recovery worker failed\n"); process.exitCode = 2; }

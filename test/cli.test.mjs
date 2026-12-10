@@ -56,7 +56,7 @@ test("reused root preserves prior pass without advertising it as the new run", (
     const first = spawnSync(process.execPath,args,{encoding:"utf8",timeout:45000});
     assert.equal(first.status,0,first.stderr);
     const before = published(first,dir);
-    const second = spawnSync(process.execPath,args,{encoding:"utf8",timeout:45000,env:{...process.env,PATH:dir}});
+    const second = spawnSync(process.execPath,args,{encoding:"utf8",timeout:45000,env:{...process.env,PQKIT_FOUNDRY_BIN:dir}});
     assert.equal(second.status,2);
     const after = published(second,dir);
     assert.notEqual(after,before);

@@ -1,12 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { readWorkerInput } from "./worker-io.js";
 import { ethers } from "ethers";
 import { makeRpc, submit } from "./chain.js";
 import { safeArtifact, safeExec, safeRead } from "./safe-common.js";
 
 async function main() {
-  const [, , file, rawPort, successor, old, payer, generation]=process.argv;
-  if (!file || !rawPort || !successor || !old || !payer || (generation!=="0" && generation!=="1") || ![successor,old,payer].every(ethers.isAddress)) throw new Error("Invalid local request");
-  const data=JSON.parse(await readFile(file,"utf8")) as {version:number;account:string;guardians:string[]; generation?:string; replaces?:string};
+  const [, , rawPort, successor, old, payer, generation]=process.argv;
+  if (!rawPort || !successor || !old || !payer || (generation!=="0" && generation!=="1") || ![successor,old,payer].every(address => ethers.isAddress(address))) throw new Error("Invalid local request");
+  const data=await readWorkerInput() as {version:number;account:string;guardians:string[]; generation?:string; replaces?:string};
   if (data.version!==1 || !ethers.isAddress(data.account) || !Array.isArray(data.guardians) || data.guardians.length!==2) throw new Error("Invalid synthetic guardian backup");
   if (generation==="1" && (data.generation!=="1" || data.replaces!==old)) throw new Error("Wrong second backup");
   const signers=data.guardians.map(x=>new ethers.Wallet(x));
@@ -22,4 +22,5 @@ async function main() {
   const receipt=await submit(rpc,tx);
   process.stdout.write(JSON.stringify([receipt.transactionHash]));
 }
-main().catch(()=>{ process.stderr.write("Safe recovery worker failed\n"); process.exitCode=2; });
+try { await main(); }
+catch { process.stderr.write("Safe recovery worker failed\n"); process.exitCode = 2; }

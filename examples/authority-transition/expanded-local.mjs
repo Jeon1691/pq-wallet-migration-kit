@@ -4,7 +4,6 @@ import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import ts from 'typescript';
 import {ethers} from 'ethers';
 import {readReceipt,submit,withChain} from '../../dist/chain.js';
@@ -30,7 +29,7 @@ async function deploy(rpc,from,data) {
 async function safe(archive) {
   const pinned='fP1jewywSwsIniM04NsqPyVRFKPMAuirC3ftA/TA4X3Zc5EnwQp/UCJUU2PL/37/z/jMo8UUaJ+pnFNWmMU7dQ==';
   assert.equal(createHash('sha512').update(readFileSync(archive)).digest('base64'),pinned);
-  const standard=JSON.parse(execFileSync('tar',['-xOzf',archive,'package/build/artifacts/contracts/handler/CompatibilityFallbackHandler.sol/CompatibilityFallbackHandler.json']));
+  const standard=JSON.parse(execFileSync('/usr/bin/tar',['-xOzf',archive,'package/build/artifacts/contracts/handler/CompatibilityFallbackHandler.sol/CompatibilityFallbackHandler.json']));
   const [impl,proxy]=await Promise.all([safeArtifact('Safe'),safeArtifact('SafeProxy')]);
   const si=new ethers.Interface(impl.abi), hi=new ethers.Interface(standard.abi);
   const cases=[];
@@ -88,8 +87,8 @@ async function safe(archive) {
 
 async function ambire(src,compiler) {
   const commit='550990f7d49e839693ee6421e49cda746212b1b6';
-  assert.equal(execFileSync('git',['-C',src,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),commit);
-  assert.equal(execFileSync('git',['-C',src,'status','--porcelain','--untracked-files=no'],{encoding:'utf8'}).trim(),'');
+  assert.equal(execFileSync('/usr/bin/git',['-C',src,'rev-parse','HEAD'],{encoding:'utf8'}).trim(),commit);
+  assert.equal(execFileSync('/usr/bin/git',['-C',src,'status','--porcelain','--untracked-files=no'],{encoding:'utf8'}).trim(),'');
   const solc=createRequire(join(compiler,'package.json'))('solc');
   assert.match(solc.version(),/^0\.8\.19\+/);
   const name='contracts/AmbireAccount.sol';
@@ -177,7 +176,8 @@ async function ambire(src,compiler) {
   });
   return {implementation:'Ambire v2 proxy / executeBySender',commit,compiler:solc.version(),cases};
 }
-assert.ok(mode==='safe'||mode==='ambire');
-const report=await (mode==='safe'?safe(...inputs):ambire(...inputs));
+const run = new Map([['safe', safe], ['ambire', ambire]]).get(mode);
+assert.ok(run, 'Expected safe or ambire');
+const report = await run(...inputs);
 writeFileSync(out,JSON.stringify({chainId:31337,...report},null,2)+'\n',{flag:'wx'});
 console.log(report.implementation,report.cases.length+' checks passed');

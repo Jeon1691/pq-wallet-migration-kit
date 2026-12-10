@@ -1,3 +1,4 @@
+import { foundryTool } from "./local-tools.js";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 
@@ -28,7 +29,7 @@ export function makeRpc(port: number) {
 }
 export type Rpc = ReturnType<typeof makeRpc>;
 export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSignal) => Promise<T>, accountCount: 6 | 7 = 6): Promise<T> {
-  const child = spawn("anvil", ["--host","127.0.0.1","--port","0","--chain-id","31337","--hardfork","cancun","--accounts",String(accountCount)], {stdio:["ignore","pipe","pipe"]});
+  const child = spawn(foundryTool("anvil"), ["--host","127.0.0.1","--port","0","--chain-id","31337","--hardfork","cancun","--accounts",String(accountCount)], {stdio:["ignore","pipe","pipe"]});
   const cancellation = new AbortController();
   const cancel = () => { cancellation.abort(); child.kill(); };
   process.once("SIGINT",cancel);

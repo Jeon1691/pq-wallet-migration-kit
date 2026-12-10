@@ -28,7 +28,9 @@
     "fixtures/reference/foundry.toml",
     "fixtures/reference/src/Recovery.sol",
     "fixtures/reference/test/Recovery.t.sol",
-    "dist/pq-signature.*"
+    "dist/pq-signature.*",
+    "dist/local-tools.*",
+    "dist/worker-io.*"
   ],
   "engines": {
     "node": "26.5.0"

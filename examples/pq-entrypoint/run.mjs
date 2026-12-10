@@ -1,3 +1,4 @@
+import { foundryTool } from "../../dist/local-tools.js";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -47,7 +48,7 @@ async function remoteRead(url, method, params = []) {
 }
 
 async function withFork(url, block, chainId, fn) {
-  const child = spawn("anvil", [
+  const child = spawn(foundryTool("anvil"), [
     "--host", "127.0.0.1", "--port", "0", "--fork-url", url,
     "--fork-block-number", String(block), "--chain-id", String(chainId),
   ], { stdio: ["ignore", "pipe", "pipe"] });

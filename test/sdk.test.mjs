@@ -63,7 +63,7 @@ test("missing local tooling returns ERROR instead of a successful verification",
   try {
     const run = spawnSync(process.execPath, ["--input-type=module","-e",
       "import {verifyLocalMigration} from 'pq-wallet-migration-kit'; console.log(JSON.stringify(await verifyLocalMigration()));",
-    ], {cwd:root,env:{...process.env,PATH:missing},encoding:"utf8",timeout:15000});
+    ], {cwd:root,env:{...process.env,PQKIT_FOUNDRY_BIN:missing},encoding:"utf8",timeout:15000});
     assert.equal(run.status,0,run.stderr);
     const report = JSON.parse(run.stdout);
     assert.equal(report.exitCode,2);

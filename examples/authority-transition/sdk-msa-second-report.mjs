@@ -26,10 +26,10 @@ const firstTests = [
   omission,
 ];
 const parsed = JSON.parse(archive);
-assert.deepEqual(Object.keys(parsed).sort(), [firstSuite, secondSuite].sort());
+assert.deepEqual(new Set(Object.keys(parsed)), new Set([firstSuite, secondSuite]));
 for (const [suite, expected] of [[firstSuite, firstTests], [secondSuite, [...firstTests, normal]]]) {
   const results = parsed[suite]?.test_results;
-  assert.deepEqual(Object.keys(results ?? {}).sort(), [...expected].sort(), "Unexpected Foundry test set");
+  assert.deepEqual(new Set(Object.keys(results ?? {})), new Set(expected), "Unexpected Foundry test set");
   for (const name of expected) assert.equal(results[name]?.status, "Success", suite + "/" + name);
 }
 
