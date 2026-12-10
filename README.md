@@ -5,9 +5,10 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Jeon1691/pq-wallet-migration-kit/badge)](https://scorecard.dev/viewer/?uri=github.com/Jeon1691/pq-wallet-migration-kit)
 [![CodeQL](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/codeql.yml)
 [![Dependency audit](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Jeon1691/pq-wallet-migration-kit/actions/workflows/security.yml)
+[![SDK license: MIT](https://img.shields.io/badge/SDK%20license-MIT-blue)](LICENSE)
 [![Node.js 26.5.0](https://img.shields.io/badge/Node.js-26.5.0-339933?logo=nodedotjs)](.node-version)
 
-Version 0.1.0 is a local, synthetic test SDK for checking whether a smart
+Version 0.1.1 is a local, synthetic test SDK for checking whether a smart
 account retains its address after authorization changes, and which prior
 credentials still work. It is not a wallet or a live migration tool. It does
 not support mainnet, product backups, Hegotá, or PQ signatures. The source is
@@ -39,7 +40,7 @@ accidental npm publish.
 npm run build
 npm pack --ignore-scripts
 # In a separate Node ESM project:
-npm install --offline --ignore-scripts --no-audit /path/to/pq-wallet-migration-kit-0.1.0.tgz
+npm install --offline --ignore-scripts --no-audit /path/to/pq-wallet-migration-kit-0.1.1.tgz
 ```
 
 Import by package name:
@@ -169,3 +170,8 @@ conversion and an independent fresh contract run are different evidence.
 The public tree contains source, synthetic test fixtures, and an archived
 synthetic Foundry test report. No live wallet, test deployment, credentials,
 product backups, or vendored Safe binaries are required or distributed here.
+
+## License
+
+The SDK is [MIT-licensed](LICENSE). The source-only Alchemy conformance
+fixture retains its [separate GPL-3.0-or-later notice](LICENSES/README.md).
