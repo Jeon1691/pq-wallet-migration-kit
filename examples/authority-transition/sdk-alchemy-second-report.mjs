@@ -25,6 +25,9 @@ function scenario(test,keepApp) {
   const prefix = "sha256:" + inputHash + "#" + suite + "/" + test;
   const make = (role,action,decision) => ({
     role,action,expected:decision,observed:decision,
+    // Installing a validator is not a test of redelegation or backup recovery.
+    ...(action === "userop-payment" ? {domain:"payment"} : {}),
+    ...(action === "erc1271" ? {domain:"app-signature"} : {}),
     evidenceRef:prefix + "/" + role + "/" + action,
   });
   const checksFor = (role,decision) => ["userop-payment","erc1271","install-validation"]
@@ -45,6 +48,9 @@ function scenario(test,keepApp) {
   const successor = assess("latest-signer",checksFor("latest-validation","allow"));
   assert.equal(first.retirement,keepApp ? "NOT RETIRED" : "UNVERIFIED");
   assert.equal(intermediate.retirement,"UNVERIFIED");
+  assert.equal(first.migrationRetirement,keepApp ? "NOT RETIRED" : "UNVERIFIED");
+  assert.equal(first.authorityDomains.find(x=>x.domain==="app-signature").retirement,
+    keepApp ? "NOT RETIRED" : "UNVERIFIED");
   assert.ok([first,intermediate,successor].every((r) =>
     r.coverage.inventoryCount === null && r.checks.every((c)=>c.verdict==="PASS")));
   return {test, formerSigners:[first,intermediate], successorAuthorization:successor.checks};

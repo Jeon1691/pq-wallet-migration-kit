@@ -45,6 +45,8 @@ const assess = (source, snapshot, credentialRef, role, observed, checks = action
     inventory: { status: "not-enumerated" },
     checks: checks.map(action => ({
       role, action, expected, observed,
+      ...(action === "userop-payment" ? {domain:"payment"} : {}),
+      ...(action === "erc1271" ? {domain:"app-signature"} : {}),
       evidenceRef: source + "/" + role + "/" + action,
     })),
   });
