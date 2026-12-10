@@ -54,7 +54,8 @@ export async function verifyLocalMigration(options: LocalMigrationOptions = {}):
 export { evaluateAuthorityCoverage } from "./authority-report.js";
 export type {
   AuthorityBinding, AuthorityCheck, AuthorityCoverageInput,
-  AuthorityCoverageReport, AuthorityDecision, AuthorityInventory,
+  AuthorityCoverageReport, AuthorityDecision, AuthorityDomain,
+  AuthorityDomainReport, AuthorityInventory, AuthorityRetirement,
 } from "./authority-report.js";
 
 export { verifyMlDsa65Signature, type MlDsa65VerificationInput } from "./pq-signature.js";

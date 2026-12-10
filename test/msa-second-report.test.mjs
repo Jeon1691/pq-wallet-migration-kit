@@ -20,6 +20,11 @@ test("MSA archived report distinguishes verified paths from complete retirement"
   assert.deepEqual(formerSigners.map(x => x.retirement), ["UNVERIFIED", "UNVERIFIED"]);
   for (const signer of formerSigners) {
     assert.equal(signer.coverage.inventoryCount, null);
+    assert.equal(signer.migrationRetirement, "UNVERIFIED");
+    assert.deepEqual(signer.authorityDomains.map(x=>[x.domain,x.observedDenyCount,x.retirement]),[
+      ["payment",1,"UNVERIFIED"], ["app-signature",1,"UNVERIFIED"],
+      ["redelegation",0,"UNVERIFIED"], ["recovery",0,"UNVERIFIED"],
+    ]);
     assert.deepEqual(signer.checks.map(x => x.action).sort(), ["erc1271", "install-validation", "userop-payment"]);
     assert.ok(signer.checks.every(x => x.observed === "deny" && x.verdict === "PASS"));
   }
@@ -28,6 +33,9 @@ test("MSA archived report distinguishes verified paths from complete retirement"
   assert.equal(scenarios.firstRotationOmission.rotations, 1);
   assert.equal(scenarios.firstRotationOmission.formerSigners[0].retirement, "NOT RETIRED");
   const [payment] = scenarios.firstRotationOmission.formerSigners[0].checks.filter(x => x.action === "userop-payment");
+  const omitted = scenarios.firstRotationOmission.formerSigners[0];
+  assert.equal(omitted.migrationRetirement, "NOT RETIRED");
+  assert.equal(omitted.authorityDomains.find(x=>x.domain==="payment").retirement, "NOT RETIRED");
   assert.equal(payment.observed, "allow");
   assert.equal(payment.verdict, "FAIL");
 });
