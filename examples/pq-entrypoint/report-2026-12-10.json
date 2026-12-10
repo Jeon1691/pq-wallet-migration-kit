@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "scope": "Public chain reads; all writes on disposable loopback forks",
+  "runs": [
+    {
+      "network": "mainnet",
+      "chainId": 1,
+      "anchorBlock": 26599913,
+      "anchorBlockHash": "0xf5f5eede77cda256e06dca1989b6e7e5d0081adf16ec2a36726ae76bf5eb4055",
+      "entryPoint": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "entryPointCodeHash": "0x44e632a24c6f2600cbd5b5b8b4c2d372359112c8b5774297f5fd0a9e64f11f86",
+      "entryPointDeploymentMatchedFork": true,
+      "liveBroadcast": false,
+      "checks": [
+        "legacy-userop-and-app-ok",
+        "migration-userop-ok",
+        "same-address-code-and-balance",
+        "pq-userop-and-app-ok",
+        "legacy-and-tampered-userops-AA24",
+        "legacy-app-denied",
+        "replay-AA25"
+      ],
+      "pqHandleOpsGas": "9404850"
+    },
+    {
+      "network": "sepolia",
+      "chainId": 11155111,
+      "anchorBlock": 12309047,
+      "anchorBlockHash": "0xedba53c3cd0b111f55e016976252f1297ed6a67c2d63ce71703fc6cece022676",
+      "entryPoint": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "entryPointCodeHash": "0xe07af503ad1c64355b712a3fba2341cb6cf83a62fa80b23469c2a283c12dd7d5",
+      "entryPointDeploymentMatchedFork": true,
+      "liveBroadcast": false,
+      "checks": [
+        "legacy-userop-and-app-ok",
+        "migration-userop-ok",
+        "same-address-code-and-balance",
+        "pq-userop-and-app-ok",
+        "legacy-and-tampered-userops-AA24",
+        "legacy-app-denied",
+        "replay-AA25"
+      ],
+      "pqHandleOpsGas": "9397906"
+    },
+    {
+      "network": "hoodi",
+      "chainId": 560048,
+      "anchorBlock": 4185139,
+      "anchorBlockHash": "0xdf8e33037a4c8f87d7164d8b53290f8a238b051b7279cfccea5e7b57b3b77058",
+      "entryPoint": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "entryPointCodeHash": "0x4002fe473d12c55750b2f20a22a6d893dd8705e7b9b9f4672c65e728679a64ae",
+      "entryPointDeploymentMatchedFork": true,
+      "liveBroadcast": false,
+      "checks": [
+        "legacy-userop-and-app-ok",
+        "migration-userop-ok",
+        "same-address-code-and-balance",
+        "pq-userop-and-app-ok",
+        "legacy-and-tampered-userops-AA24",
+        "legacy-app-denied",
+        "replay-AA25"
+      ],
+      "pqHandleOpsGas": "9406076"
+    }
+  ]
+}

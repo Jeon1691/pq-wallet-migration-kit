@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
+mode="${1:-local}"
+[[ $# -le 1 && ("$mode" == local || "$mode" == entrypoint-forks) ]] || { echo "Expected local or entrypoint-forks" >&2; exit 2; }
 kit="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/src" "$tmp/lib/mldsa" "$tmp/lib/openzeppelin/utils/introspection"
 cp "$kit/examples/pq-evm/PqMigrationFixture.sol" "$tmp/src/"
+if [[ "$mode" == entrypoint-forks ]]; then
+  cp "$kit/examples/pq-entrypoint/PqEntryPointFixture.sol" "$tmp/src/"
+fi
 ml=https://raw.githubusercontent.com/skalenetwork/mldsa-solidity/088fee22dcacfc788fbf79bcc1b62daf4f26a5cf/src
 oz=https://raw.githubusercontent.com/OpenZeppelin/openzeppelin-contracts/acd4ff74de833399287ed6b31b4debf6b2b35527/contracts
 curl --proto '=https' --max-time 30 --fail --silent --show-error --location "$ml/MLDSA.sol" -o "$tmp/lib/mldsa/MLDSA.sol"
@@ -30,4 +35,8 @@ TOML
 (cd "$tmp"; forge build --offline) >&2
 cd "$kit"
 npm run build --silent
-node examples/pq-evm/run.mjs "$tmp/out"
+if [[ "$mode" == entrypoint-forks ]]; then
+  node examples/pq-entrypoint/run.mjs "$tmp/out"
+else
+  node examples/pq-evm/run.mjs "$tmp/out"
+fi

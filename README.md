@@ -83,7 +83,9 @@ The test checks all 15 [NIST ACVP group-3 verification vectors](test/fixtures/ni
 plus local altered-input and length checks. This is not formal FIPS validation.
 This API does not add a production Solidity validator, ERC-4337 integration,
 or Ethereum leanXMSS/leanSPHINCS support. The separate [local EVM example](examples/pq-evm/README.md)
-tests a single synthetic ECDSA-to-ML-DSA-65 migration on Anvil.
+tests a single synthetic ECDSA-to-ML-DSA-65 migration on Anvil. The [ERC-4337 fork example](examples/pq-entrypoint/README.md)
+also exercises deployed EntryPoint v0.8 code at pinned mainnet, Sepolia and
+Hoodi blocks without broadcasting to any public chain.
 
 ## Run the v0.1 fixture
 
