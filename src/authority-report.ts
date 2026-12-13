@@ -106,7 +106,9 @@ function assessDomains(
     const complete = classifiedInventory
       && required.some(binding => binding.domain === domain)
       && !missing.some(binding => binding.domain === domain);
-    const retirement = observedAllowCount > 0 ? "NOT RETIRED" : complete ? "CONFIRMED IN SCOPE" : "UNVERIFIED";
+    let retirement: AuthorityRetirement = "UNVERIFIED";
+    if (observedAllowCount > 0) retirement = "NOT RETIRED";
+    else if (complete) retirement = "CONFIRMED IN SCOPE";
     return {domain,retirement,observedAllowCount,observedDenyCount};
   });
 }

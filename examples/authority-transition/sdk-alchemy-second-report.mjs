@@ -25,7 +25,9 @@ function scenario(test,keepApp) {
   const prefix = "sha256:" + inputHash + "#" + suite + "/" + test;
   const make = (role,action,decision) => ({
     role,action,expected:decision,observed:decision,
-    // Installing a validator is not a test of redelegation or backup recovery.
+    // install-validation is an administration check. This fixture does not establish it as
+    // a redelegation or recovery test, so it stays unclassified: it can still make the
+    // former signer NOT RETIRED, but it never confirms an authority domain.
     ...(action === "userop-payment" ? {domain:"payment"} : {}),
     ...(action === "erc1271" ? {domain:"app-signature"} : {}),
     evidenceRef:prefix + "/" + role + "/" + action,
