@@ -187,10 +187,38 @@ package feature.
 
 ## Read the authority results
 
-`evaluateAuthorityCoverage` separates individual path verdicts from credential
-retirement. A confirmed surviving authorization is `NOT RETIRED`; denied
-observations with an incomplete authority inventory remain `UNVERIFIED`.
-Only complete, explicitly bounded evidence can give `CONFIRMED IN SCOPE`.
+`evaluateAuthorityCoverage` reports two distinct retirement verdicts:
+
+- `retirement` is the legacy verdict for the declared inventory. It can be
+  `CONFIRMED IN SCOPE` for a single fully checked payment binding.
+- `migrationRetirement` is the stricter verdict for payment, app signatures,
+  redelegation, and recovery. The same payment-only report is `UNVERIFIED`
+  here. A surviving permission is `NOT RETIRED` even if other paths are
+  untested. `CONFIRMED IN SCOPE` requires complete denials across all four
+  domains for that credential and snapshot, not a guarantee about other
+  accounts, permissions, or later state.
+
+For a migration gate, read only `migrationRetirement`. Older reports can
+have the same `schemaVersion` without this field; never fall back to the
+legacy verdict. Treat a missing or unrecognized value as `UNVERIFIED`:
+
+```js
+function readMigrationRetirement(report) {
+  const verdict = report?.migrationRetirement;
+  if (verdict === "NOT RETIRED" || verdict === "CONFIRMED IN SCOPE") {
+    return verdict;
+  }
+  return "UNVERIFIED";
+}
+
+const legacyPaymentReport = {
+  schemaVersion: 1,
+  retirement: "CONFIRMED IN SCOPE",
+};
+// false: do not pass the whole-migration gate for payment-only evidence.
+const passed = readMigrationRetirement(legacyPaymentReport) === "CONFIRMED IN SCOPE";
+```
+
 For the pinned MSAAdvanced contract test and archived JSON converter, see the
 [authorization examples](examples/authority-transition/README.md). Archived
 conversion and an independent fresh contract run are different evidence.

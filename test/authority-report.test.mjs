@@ -103,3 +103,13 @@ test("rejects invalid domain names and contradictory classifications", () => {
   const inventory = {status:"enumerated",evidenceRef:"fixture/role-map",bindings:[scopedPayment]};
   assert.throws(()=>evaluateAuthorityCoverage(input([{...scopedPayment,domain:"recovery"}],inventory)), /domain.*inventory/);
 });
+
+test("a verified payment scope does not confirm whole-migration retirement", () => {
+  const {role,action,domain} = scopedPayment;
+  const inventory = {status:"enumerated",evidenceRef:"fixture/payment-only",bindings:[{role,action,domain}]};
+  const report = evaluateAuthorityCoverage(input([scopedPayment],inventory));
+  assert.equal(report.schemaVersion,1);
+  assert.equal(report.retirement,"CONFIRMED IN SCOPE");
+  assert.equal(domains(report).payment,"CONFIRMED IN SCOPE");
+  assert.equal(report.migrationRetirement,"UNVERIFIED");
+});
