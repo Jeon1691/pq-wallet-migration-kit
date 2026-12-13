@@ -26,8 +26,9 @@ function scenario(test,keepApp) {
   const make = (role,action,decision) => ({
     role,action,expected:decision,observed:decision,
     // install-validation is an administration check. This fixture does not establish it as
-    // a redelegation or recovery test, so it stays unclassified: it can still make the
-    // former signer NOT RETIRED, but it never confirms an authority domain.
+    // a redelegation or recovery test, so it stays unclassified: an allow still makes
+    // retirement and migrationRetirement NOT RETIRED, but the check is not counted
+    // in any authorityDomains entry.
     ...(action === "userop-payment" ? {domain:"payment"} : {}),
     ...(action === "erc1271" ? {domain:"app-signature"} : {}),
     evidenceRef:prefix + "/" + role + "/" + action,
