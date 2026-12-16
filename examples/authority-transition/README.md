@@ -133,3 +133,19 @@ The two omission controls are not equivalent and do not share a snapshot.
 Neither fixture establishes full role inventory, product backup recovery, or
 denial of future re-enrollment. This archived report is a development example,
 not an npm-package feature or an independent reproduction of the MSA chain run.
+
+### Two-chain payment retirement (M0)
+
+Run `npm run build && node examples/authority-transition/two-chain-m0.mjs`
+with the repository's pinned Node and installed Foundry/solc. It starts two
+isolated loopback Anvil chains (31337 and 31338) and deploys the same synthetic
+payment contract address on both. No external RPC, real keys, or funds are used.
+
+The example records expected/observed decisions, chain-qualified receipts and
+block hashes, and verifies positive controls and recipient balance changes.
+Before rotation and after home-only rotation, at least one chain still accepts
+the former key: the expectation can pass while retirement remains
+`NOT RETIRED`. After rotating both, payment is `CONFIRMED IN SCOPE` and whole
+migration remains `UNVERIFIED`. App signatures, re-delegation and recovery
+are not tested. Independent local rotation models pending propagation; this
+does not test a bridge, live rollup, PQ signature, or propagation deadline.
