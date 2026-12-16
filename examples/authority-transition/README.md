@@ -149,3 +149,20 @@ the former key: the expectation can pass while retirement remains
 migration remains `UNVERIFIED`. App signatures, re-delegation and recovery
 are not tested. Independent local rotation models pending propagation; this
 does not test a bridge, live rollup, PQ signature, or propagation deadline.
+
+### Add app-signature authority (M1)
+
+Pass `--app-signatures` to the same command after building. This adds
+block-hash-pinned EIP-1271 calls against the synthetic account on both chains.
+Each chain and stage gets a distinct EIP-712 challenge; the app builds the
+expected digest with the chain ID and verifying contract. Each observation
+checks the former and replacement keys, plus signatures from the active key for
+the wrong chain domain and for a different challenge. The fixture only checks
+the expected digest supplied by the app; it does not enforce domain, expiry or
+replay policy on its own. This is local ECDSA-backed interoperability
+coverage, not PQ verification.
+
+After home-only rotation the former key still authorizes app signatures on
+the remote chain. After both rotate, payment and app-signature authority are
+confirmed retired within the tested scope; redelegation and recovery remain
+unverified, so the whole migration is still `UNVERIFIED`.
