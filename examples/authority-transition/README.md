@@ -139,7 +139,9 @@ not an npm-package feature or an independent reproduction of the MSA chain run.
 Run `npm run build && node examples/authority-transition/two-chain-m0.mjs`
 with the repository's pinned Node and installed Foundry/solc. It starts two
 isolated loopback Anvil chains (31337 and 31338) and deploys the same synthetic
-payment contract address on both. No external RPC, real keys, or funds are used.
+payment contract address on both. Each run creates a fresh in-memory wallet
+pair, reused only across those two chains. Neither chain exposes unlocked
+accounts. No external RPC, real keys, or funds are used.
 
 The example records expected/observed decisions, chain-qualified receipts and
 block hashes, and verifies positive controls and recipient balance changes.

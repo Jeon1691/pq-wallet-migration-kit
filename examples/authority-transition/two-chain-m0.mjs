@@ -4,8 +4,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HDNodeWallet, Interface, TypedDataEncoder, id } from "ethers";
-import { submit, withChain } from "../../dist/chain.js";
+import { Interface, TypedDataEncoder, Wallet, id } from "ethers";
+import { GAS_LIMIT, readReceipt, withChain } from "../../dist/chain.js";
 import { foundryTool } from "../../dist/local-tools.js";
 import { evaluateAuthorityCoverage } from "../../dist/sdk.js";
 import { assessRecoveryCheckpoint, readFinalizedCheckpoint } from "./recovery-checkpoint.mjs";
@@ -22,15 +22,13 @@ const recoveryCheckpoints = args.length === 1 && args[0] === "--recovery-checkpo
 const appSignatures = recoveryCheckpoints || (args.length === 1 && args[0] === "--app-signatures");
 assert.ok(args.length === 0 || appSignatures, "Unsupported argument");
 const types = { AppChallenge: [{ name: "challenge", type: "bytes32" }] };
-// Public Anvil development seed; never used with a non-loopback RPC.
-const syntheticSeed = "test test test test test test test test test test test junk";
-const syntheticSigner = index => HDNodeWallet.fromPhrase(syntheticSeed, "", `m/44'/60'/0'/0/${index}`);
+// One in-memory, disposable wallet pair per fixture run. The same pair on
+// both loopback chains preserves the same-address migration control.
+const previous = Wallet.createRandom();
+const replacement = Wallet.createRandom();
+const recipient = Wallet.createRandom().address;
 
-async function checkAppSignatures({ rpc, old, next, address }, chainId, stage, rotated, block) {
-  const previous = syntheticSigner(0);
-  const replacement = syntheticSigner(1);
-  assert.equal(previous.address.toLowerCase(), old.toLowerCase());
-  assert.equal(replacement.address.toLowerCase(), next.toLowerCase());
+async function checkAppSignatures({ rpc, address }, chainId, stage, rotated, block) {
   const domain = { name: "Wallet Migration Kit fixture", version: "1", chainId, verifyingContract: address };
   const challenge = id(`test-only:app-approval:${stage}:${chainId}:${block.blockHash}`);
   const digest = TypedDataEncoder.hash(domain, types, { challenge });
@@ -53,24 +51,41 @@ async function checkAppSignatures({ rpc, old, next, address }, chainId, stage, r
 }
 
 
-async function setup(rpc) {
-  const [old, next, recipient] = await rpc("eth_accounts");
-  assert.equal(new Set([old, next, recipient]).size, 3);
-  const deploy = await submit(rpc, { from: old, data: artifact });
-  assert.equal(deploy.status, "0x1");
-  assert.ok(deploy.contractAddress);
-  return { rpc, old, next, recipient, address: deploy.contractAddress };
+async function submitFixture(rpc, chainId, signer, tx) {
+  const nonce = BigInt(await rpc("eth_getTransactionCount", [signer.address, "pending"]));
+  const gasPrice = BigInt(await rpc("eth_gasPrice"));
+  const signed = await signer.signTransaction({
+    ...tx, chainId, nonce, gasPrice, gasLimit: BigInt(GAS_LIMIT), type: 0,
+  });
+  return readReceipt(rpc, await rpc("eth_sendRawTransaction", [signed]));
 }
 
-async function rotate({ rpc, old, next, address }) {
-  const receipt = await submit(rpc, { from: old, to: address, data: abi.encodeFunctionData("rotate", [next]) });
+async function setup(rpc, chainId) {
+  assert.deepEqual(await rpc("eth_accounts"), []);
+  const [old, next] = [previous.address, replacement.address];
+  assert.equal(new Set([old, next, recipient]).size, 3);
+  for (const account of [old, next]) {
+    await rpc("anvil_setBalance", [account, "0xde0b6b3a7640000"]); // 1 fixture ETH
+  }
+  const deploy = await submitFixture(rpc, chainId, previous, {data: artifact});
+  assert.equal(deploy.status, "0x1");
+  assert.ok(deploy.contractAddress);
+  return {rpc, chainId, old, next, recipient, address: deploy.contractAddress};
+}
+
+async function rotate({rpc, chainId, next, address}) {
+  const receipt = await submitFixture(rpc, chainId, previous, {
+    to: address, data: abi.encodeFunctionData("rotate", [next]),
+  });
   assert.equal(receipt.status, "0x1");
 }
 
-async function payment({ rpc, address, recipient }, from) {
+async function payment({rpc, chainId, address, recipient}, signer) {
   const balance = async () => BigInt(await rpc("eth_getBalance", [recipient, "latest"]));
   const before = await balance();
-  const receipt = await submit(rpc, { from, to: address, value: "0x1", data: abi.encodeFunctionData("pay", [recipient]) });
+  const receipt = await submitFixture(rpc, chainId, signer, {
+    to: address, value: 1n, data: abi.encodeFunctionData("pay", [recipient]),
+  });
   assert.ok(["0x0", "0x1"].includes(receipt.status));
   const accepted = receipt.status === "0x1";
   assert.equal(await balance() - before, accepted ? 1n : 0n);
@@ -78,8 +93,8 @@ async function payment({ rpc, address, recipient }, from) {
 }
 
 async function observe(chain, chainId, stage, rotated) {
-  const prior = await payment(chain, chain.old);
-  const current = await payment(chain, chain.next);
+  const prior = await payment(chain, previous);
+  const current = await payment(chain, replacement);
   assert.equal(current.accepted, rotated, "new-key control");
   const app = appSignatures ? await checkAppSignatures(chain, chainId, stage, rotated, current.receipt) : null;
   const report = evaluateAuthorityCoverage({
@@ -191,8 +206,8 @@ async function runRecoveryCases(home, remote, readStages, directory) {
 }
 
 const stages = await withChain(async (_, homeRpc) => withChain(async (_, remoteRpc) => {
-  const home = await setup(homeRpc);
-  const remote = await setup(remoteRpc);
+  const home = await setup(homeRpc, 31337);
+  const remote = await setup(remoteRpc, 31338);
   assert.equal(home.address, remote.address);
   assert.equal(home.old, remote.old);
   async function stage(name, homeRotated, remoteRotated) {
@@ -211,7 +226,7 @@ const stages = await withChain(async (_, homeRpc) => withChain(async (_, remoteR
   await rotate(remote);
   const both = await stage("both", true, true);
   return [before, homeOnly, both];
-}, 6, 31338));
+}, 0, 31338), 0);
 assert.deepEqual(stages.map(stage => [stage.paymentRetirement, stage.migrationRetirement]), [
   ["NOT RETIRED", "NOT RETIRED"], ["NOT RETIRED", "NOT RETIRED"], ["CONFIRMED IN SCOPE", "UNVERIFIED"],
 ]);
