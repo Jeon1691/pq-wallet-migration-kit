@@ -3,7 +3,7 @@ pragma solidity ^0.8.30;
 
 /// @dev Synthetic positive/negative control for a loopback chain only.
 contract ScopedPayment {
-    address private owner;
+    address public owner;
     uint256 public payments;
 
     constructor() {

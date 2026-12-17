@@ -166,3 +166,35 @@ After home-only rotation the former key still authorizes app signatures on
 the remote chain. After both rotate, payment and app-signature authority are
 confirmed retired within the tested scope; redelegation and recovery remain
 unverified, so the whole migration is still `UNVERIFIED`.
+
+### Stale recovery checkpoint conformance (two loopback chains)
+
+```sh
+npm run build --silent
+node examples/authority-transition/two-chain-m0.mjs --recovery-checkpoints
+```
+
+Uses synthetic Anvil accounts and the same two-chain payment and EIP-1271
+controls as the app-signature example. The fixture stores synthetic checkpoint
+files temporarily and restores them as untrusted input. Each chain's checkpoint
+must match the **current finalized** block number and hash, configured chain
+and wallet, and expected replacement owner. The fixture queries the same
+configured local RPC for live state, independently of the backup; it does not
+consult a second RPC provider. The exact-block policy deliberately fails closed when
+finality advances, even if the owner did not change. Anvil simulates finality;
+the example trusts its two local RPC processes, not a production oracle.
+
+Home-only rotation cannot admit evidence for review. After both chains rotate,
+payment and app signatures can be confirmed in scope even when restored
+checkpoint evidence is stale, missing, mismatched or cannot be refreshed.
+Only matching fresh evidence is eligible for human recovery review. The existing
+authority evaluator does not receive checkpoint evidence and is unchanged. No case runs a
+restore, resumes automatically, or confirms recovery-key retirement; the SDK's
+whole-migration verdict remains `UNVERIFIED`. The example does not attest
+backup provenance, delivery, re-delegation, or multi-chain atomicity.
+
+Malformed JSON aborts the file restore before admission; valid JSON with an
+invalid checkpoint structure is rejected as `invalid`. Matching a checkpoint
+does not prove the RPC is honest, establish a wall-clock freshness bound for
+that RPC's finalized head, or verify the backup's provenance. The canonical lookup mismatch control is
+simulated at the RPC response boundary, not by inducing a real chain reorg.
