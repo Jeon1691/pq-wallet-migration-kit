@@ -133,3 +133,70 @@ The two omission controls are not equivalent and do not share a snapshot.
 Neither fixture establishes full role inventory, product backup recovery, or
 denial of future re-enrollment. This archived report is a development example,
 not an npm-package feature or an independent reproduction of the MSA chain run.
+
+### Two-chain payment retirement (M0)
+
+Run `npm run build && node examples/authority-transition/two-chain-m0.mjs`
+with the repository's pinned Node and installed Foundry/solc. It starts two
+isolated loopback Anvil chains (31337 and 31338) and deploys the same synthetic
+payment contract address on both. Each run creates a fresh in-memory wallet
+pair, reused only across those two chains. Neither chain exposes unlocked
+accounts. No external RPC, real keys, or funds are used.
+
+The example records expected/observed decisions, chain-qualified receipts and
+block hashes, and verifies positive controls and recipient balance changes.
+Before rotation and after home-only rotation, at least one chain still accepts
+the former key: the expectation can pass while retirement remains
+`NOT RETIRED`. After rotating both, payment is `CONFIRMED IN SCOPE` and whole
+migration remains `UNVERIFIED`. App signatures, re-delegation and recovery
+are not tested. Independent local rotation models pending propagation; this
+does not test a bridge, live rollup, PQ signature, or propagation deadline.
+
+### Add app-signature authority (M1)
+
+Pass `--app-signatures` to the same command after building. This adds
+block-hash-pinned EIP-1271 calls against the synthetic account on both chains.
+Each chain and stage gets a distinct EIP-712 challenge; the app builds the
+expected digest with the chain ID and verifying contract. Each observation
+checks the former and replacement keys, plus signatures from the active key for
+the wrong chain domain and for a different challenge. The fixture only checks
+the expected digest supplied by the app; it does not enforce domain, expiry or
+replay policy on its own. This is local ECDSA-backed interoperability
+coverage, not PQ verification.
+
+After home-only rotation the former key still authorizes app signatures on
+the remote chain. After both rotate, payment and app-signature authority are
+confirmed retired within the tested scope; redelegation and recovery remain
+unverified, so the whole migration is still `UNVERIFIED`.
+
+### Stale recovery checkpoint conformance (two loopback chains)
+
+```sh
+npm run build --silent
+node examples/authority-transition/two-chain-m0.mjs --recovery-checkpoints
+```
+
+Uses synthetic Anvil accounts and the same two-chain payment and EIP-1271
+controls as the app-signature example. The fixture stores synthetic checkpoint
+files temporarily and restores them as untrusted input. Each chain's checkpoint
+must match the **current finalized** block number and hash, configured chain
+and wallet, and expected replacement owner. The fixture queries the same
+configured local RPC for live state, independently of the backup; it does not
+consult a second RPC provider. The exact-block policy deliberately fails closed when
+finality advances, even if the owner did not change. Anvil simulates finality;
+the example trusts its two local RPC processes, not a production oracle.
+
+Home-only rotation cannot admit evidence for review. After both chains rotate,
+payment and app signatures can be confirmed in scope even when restored
+checkpoint evidence is stale, missing, mismatched or cannot be refreshed.
+Only matching fresh evidence is eligible for human recovery review. The existing
+authority evaluator does not receive checkpoint evidence and is unchanged. No case runs a
+restore, resumes automatically, or confirms recovery-key retirement; the SDK's
+whole-migration verdict remains `UNVERIFIED`. The example does not attest
+backup provenance, delivery, re-delegation, or multi-chain atomicity.
+
+Malformed JSON aborts the file restore before admission; valid JSON with an
+invalid checkpoint structure is rejected as `invalid`. Matching a checkpoint
+does not prove the RPC is honest, establish a wall-clock freshness bound for
+that RPC's finalized head, or verify the backup's provenance. The canonical lookup mismatch control is
+simulated at the RPC response boundary, not by inducing a real chain reorg.

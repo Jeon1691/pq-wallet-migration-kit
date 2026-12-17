@@ -29,8 +29,8 @@ export function makeRpc(port: number) {
   };
 }
 export type Rpc = ReturnType<typeof makeRpc>;
-export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSignal) => Promise<T>, accountCount: 0 | 6 | 7 = 6): Promise<T> {
-  const child = spawn(foundryTool("anvil"), ["--host","127.0.0.1","--port","0","--chain-id","31337","--hardfork","cancun","--accounts",String(accountCount)], {stdio:["ignore","pipe","pipe"]});
+export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSignal) => Promise<T>, accountCount: 0 | 6 | 7 = 6, chainId: 31337 | 31338 = 31337): Promise<T> {
+  const child = spawn(foundryTool("anvil"), ["--host","127.0.0.1","--port","0","--chain-id",String(chainId),"--hardfork","cancun","--accounts",String(accountCount)], {stdio:["ignore","pipe","pipe"]});
   const cancellation = new AbortController();
   const cancel = () => { cancellation.abort(); child.kill(); };
   process.once("SIGINT",cancel);
@@ -51,7 +51,7 @@ export async function withChain<T>(run: (port: number, rpc: Rpc, signal: AbortSi
       });
     });
     const rpc = makeRpc(port);
-    if (await rpc<string>("eth_chainId") !== "0x7a69") throw new Error("Wrong chain ID");
+    if (await rpc<string>("eth_chainId") !== quantity(BigInt(chainId))) throw new Error("Wrong chain ID");
     return await run(port,rpc,cancellation.signal);
   } finally {
     if (child.pid && child.exitCode === null) child.kill();
